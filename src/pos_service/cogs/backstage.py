@@ -138,6 +138,35 @@ class BackStage(WebCog):
             "expires_at": session[2].isoformat(),
         }))
 
+    @get("/api/backstage/ledger")
+    async def handler_backstage_ledger(self, request: Request) -> Response:
+        if not self.is_session_valid(request):
+            return Response(text="No valid session", status=401, content_type="text/plain")
+
+        last_id = request.query.get("last_id")
+        if last_id is not None:
+            try:
+                last_id = int(last_id)
+            except ValueError:
+                return Response(text="Invalid last_id", status=400, content_type="text/plain")
+
+        if last_id is None:
+            last_id = 0
+
+        ledger_entries = self.bot.app.ledger.after(id=last_id)
+        return self.update_expires(
+            request.cookies.get("backstage_session", ""),
+            json_response({
+                "entries": [
+                    entry.model_dump(
+                        mode="json",
+                        context={"api": True}
+                    ) for entry in ledger_entries
+                ],
+                "last_id": ledger_entries[-1].id if ledger_entries else last_id,
+            })
+        )
+
     @nextcord.slash_command(name="backstage", description="Access the backstage")
     async def slash_backstage(self, interaction: nextcord.Interaction): ...
 
