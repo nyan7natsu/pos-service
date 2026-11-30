@@ -2,6 +2,7 @@
 pos.id
 ledger.jsonl
 password
+products.yaml
 
 # Created by https://www.toptal.com/developers/gitignore/api/python,windows,macos,linux,node,web
 # Edit at https://www.toptal.com/developers/gitignore?templates=python,windows,macos,linux,node,web
