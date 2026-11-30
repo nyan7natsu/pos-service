@@ -35,6 +35,11 @@ def post(url: str):
     return endpoint("POST", url)
 
 
+def put(url: str):
+    "PUTリクエストを処理するエンドポイントを定義するデコレーター"
+
+    return endpoint("PUT", url)
+
 class WebCog(commands.Cog):
     "Discord BOTのコグで、Webサーバーのエンドポイントを定義するための基底クラス"
 
