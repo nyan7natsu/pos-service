@@ -481,7 +481,10 @@ class Sales(WebCog):
     @get("/api/register/operators")
     async def handle_get_operators(self, request: Request) -> Response:
         "レジを操作する事ができる担当者の，一覧を返すAPIエンドポイント"
-        if not self.bot.app.authenticator.check_request(request):
+
+        cog: "BackStage | None" = self.bot.get_cog("BackStage")  # type: ignore
+
+        if not self.bot.app.authenticator.check_request(request) and not (cog and cog.is_session_valid(request)):
             return json_response({"error": "unauthorized"}, status=401)
 
         if len(self.operators) == 0:

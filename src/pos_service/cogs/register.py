@@ -138,7 +138,9 @@ class Register(WebCog):
     async def handle_cash_threshold(self, request: Request) -> Response:
         "現在の現金在高の閾値を返すAPIエンドポイント"
 
-        if not self.bot.app.authenticator.check_request(request):
+        cog: "BackStage | None" = self.bot.get_cog("BackStage")  # type: ignore
+
+        if not self.bot.app.authenticator.check_request(request) and not (cog and cog.is_session_valid(request)):
             return json_response({"error": "unauthorized"}, status=401)
 
         thresholds = self.bot.app.ledger.threshold
