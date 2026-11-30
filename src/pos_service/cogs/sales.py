@@ -9,9 +9,10 @@ from nextcord.ext import application_checks, commands
 
 from ..bot import BotApp
 from ..lib.ledger import JST
+from ..lib.product import Discounts, Product
 from ..model import (CashCount, DiscountData, EventsSource, EventsType,
                      LedgerEntry, SaleEvent, SaleItem, VoidEvent)
-from ..webutil import WebCog, get, post
+from ..webutil import WebCog, get, post, put
 
 _logger = getLogger(__name__)
 
@@ -505,6 +506,57 @@ class Sales(WebCog):
         products = self.bot.app.product_manager.products
         return json_response({"products": [p.model_dump() for p in products if all_query or p.enabled]})
 
+    @post("/api/register/products")
+    async def handle_update_products(self, request: Request) -> Response:
+        "販売可能な商品の一覧を更新するAPIエンドポイント"
+        cog: "BackStage | None" = self.bot.get_cog("BackStage")  # type: ignore
+
+        if cog is None or not cog.is_session_valid(request):
+            return json_response({"error": "unauthorized"}, status=401)
+
+        try:
+            product_data = await request.json()
+            product = Product.model_validate(product_data)
+
+            self.bot.app.product_manager.set_product(product)
+            await self.bot.app.product_manager.save()
+        except Exception as e:
+            _logger.warning("Failed to update products: %s", e)
+            return json_response({"error": "invalid request", "detail": str(e)}, status=422)
+
+        return json_response({"status": "ok"})
+
+    @put("/api/register/products")
+    async def handle_put_products(self, request: Request) -> Response:
+        "販売可能な商品の一覧を更新するAPIエンドポイント（PUTメソッド）"
+        cog: "BackStage | None" = self.bot.get_cog("BackStage")  # type: ignore
+
+        if cog is None or not cog.is_session_valid(request):
+            return json_response({"error": "unauthorized"}, status=401)
+
+        try:
+            products_data = await request.json()
+            if not isinstance(products_data, list):
+                raise ValueError("Expected a list of products")
+
+            products = [Product.model_validate(p) for p in products_data]
+            product_ids = [p.id for p in products]
+            if len(product_ids) != len(set(product_ids)):
+                raise ValueError("Duplicate product IDs found")
+            now_ids = {p.id for p in self.bot.app.product_manager.products}
+            not_founds = now_ids - set(product_ids)
+            if not_founds:
+                raise ValueError(
+                    f"Cannot remove products that are not in the new list: {not_founds}"
+                )
+            self.bot.app.product_manager.products = products
+            await self.bot.app.product_manager.save()
+        except Exception as e:
+            _logger.warning("Failed to update products: %s", e)
+            return json_response({"error": "invalid request", "detail": str(e)}, status=422)
+
+        return json_response({"status": "ok"})
+
     @get("/api/register/discounts")
     async def handle_get_discounts(self, request: Request) -> Response:
         "販売可能な商品の割引一覧を返すAPIエンドポイント"
@@ -517,6 +569,57 @@ class Sales(WebCog):
 
         discounts = self.bot.app.product_manager.discounts
         return json_response({"discounts": [d.model_dump() for d in discounts if all_query or d.enabled]})
+
+    @post("/api/register/discounts")
+    async def handle_update_discounts(self, request: Request) -> Response:
+        "販売可能な商品の割引一覧を更新するAPIエンドポイント"
+        cog: "BackStage | None" = self.bot.get_cog("BackStage")  # type: ignore
+
+        if cog is None or not cog.is_session_valid(request):
+            return json_response({"error": "unauthorized"}, status=401)
+
+        try:
+            discount_data = await request.json()
+            discount = Discounts.model_validate(discount_data)
+
+            self.bot.app.product_manager.set_discount(discount)
+            await self.bot.app.product_manager.save()
+        except Exception as e:
+            _logger.warning("Failed to update discounts: %s", e)
+            return json_response({"error": "invalid request", "detail": str(e)}, status=422)
+
+        return json_response({"status": "ok"})
+
+    @put("/api/register/discounts")
+    async def handle_put_discounts(self, request: Request) -> Response:
+        "販売可能な商品の割引一覧を更新するAPIエンドポイント（PUTメソッド）"
+        cog: "BackStage | None" = self.bot.get_cog("BackStage")  # type: ignore
+
+        if cog is None or not cog.is_session_valid(request):
+            return json_response({"error": "unauthorized"}, status=401)
+
+        try:
+            discounts_data = await request.json()
+            if not isinstance(discounts_data, list):
+                raise ValueError("Expected a list of discounts")
+
+            discounts = [Discounts.model_validate(d) for d in discounts_data]
+            discount_ids = [d.id for d in discounts]
+            if len(discount_ids) != len(set(discount_ids)):
+                raise ValueError("Duplicate discount IDs found")
+            now_ids = {d.id for d in self.bot.app.product_manager.discounts}
+            not_founds = now_ids - set(discount_ids)
+            if not_founds:
+                raise ValueError(
+                    f"Cannot remove discounts that are not in the new list: {not_founds}"
+                )
+            self.bot.app.product_manager.discounts = discounts
+            await self.bot.app.product_manager.save()
+        except Exception as e:
+            _logger.warning("Failed to update discounts: %s", e)
+            return json_response({"error": "invalid request", "detail": str(e)}, status=422)
+
+        return json_response({"status": "ok"})
 
     @post("/api/register/sale")
     async def handle_sale(self, request: Request) -> Response:
